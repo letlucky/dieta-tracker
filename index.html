@@ -88,7 +88,7 @@ h2{font-family:'Cormorant Garamond',Georgia,serif; font-weight:600; font-size:21
 <div id="lock" style="display:none; position:fixed; inset:0; background:var(--paper); z-index:50; align-items:center; justify-content:center; padding:20px;">
   <div style="width:100%; max-width:340px; background:var(--card); border:1px solid var(--line); border-radius:16px; padding:24px;">
     <h1 style="font-size:26px; margin-bottom:4px;">Моя диета</h1>
-    <p class="hint" style="margin:0 0 14px;">Введи пароль, чтобы открыть трекер</p>
+    <p class="hint" style="margin:0 0 14px;">Введи пароль, чтобы открыть трекер. После 5 неверных попыток вход блокируется.</p>
     <input id="passInp" type="password" placeholder="Пароль" autocomplete="current-password" style="width:100%; padding:11px 12px; border:1px solid var(--line); border-radius:9px; background:var(--paper); color:var(--ink); font-size:15px; font-family:inherit;">
     <button class="btn" id="lockBtn" style="width:100%; margin-top:10px; background:var(--ink); color:var(--paper); border-color:var(--ink);">Войти</button>
     <p class="hint" id="lockErr" style="margin-top:10px; min-height:16px;"></p>
@@ -361,9 +361,9 @@ function startApp(){
     const h=document.createElement("p"); h.className="hint"; h.id="modeHint";
     document.querySelector("header").appendChild(h);
     const out=document.createElement("a");
-    out.textContent="Выйти / сменить пароль"; out.href="#"; out.className="hint";
+    out.textContent="Выйти"; out.href="#"; out.className="hint";
     out.style.cssText="display:inline-block; margin-top:2px; color:var(--sea);";
-    out.onclick=e=>{ e.preventDefault(); try{localStorage.removeItem(AUTHKEY); localStorage.removeItem(KEY);}catch(err){} location.reload(); };
+    out.onclick=e=>{ e.preventDefault(); try{localStorage.removeItem(AUTHKEY);}catch(err){} location.reload(); };
     document.querySelector("header").appendChild(out);
     setMode(mode);
     if(mode==="cloud") save();
@@ -376,28 +376,52 @@ function finishAuth(key){
   lockEl.style.display="none";
   startApp();
 }
+const EXPECT="ec3fc80c91df45cd2cf0b1edf62ff62531135dbf";
+const LOCKKEY="dieta-lock-v1";
+function getLock(){ try{ return JSON.parse(localStorage.getItem(LOCKKEY))||{n:0,until:0,strikes:0}; }catch(e){ return {n:0,until:0,strikes:0}; } }
+function setLock(l){ try{ localStorage.setItem(LOCKKEY,JSON.stringify(l)); }catch(e){} }
+function lockLeft(){ const l=getLock(); return Math.max(0,l.until-Date.now()); }
+function showLockTimer(){
+  const left=lockLeft();
+  if(left<=0){ $("lockBtn").disabled=false; lockErr.textContent=""; return; }
+  $("lockBtn").disabled=true;
+  const m=Math.floor(left/60000), s=Math.ceil((left%60000)/1000);
+  lockErr.textContent="Доступ заблокирован. Попробуй через "+(m>0?m+" мин ":"")+s+" сек";
+  setTimeout(showLockTimer,1000);
+}
 $("lockBtn").onclick=async()=>{
+  if(lockLeft()>0){ showLockTimer(); return; }
   const p=passEl.value.trim();
   if(!p){ lockErr.textContent="Введи пароль"; return; }
   lockErr.textContent="Проверяю…";
   let key;
   try{ key=await hashPass(p); }
   catch(e){ lockErr.textContent="Этот браузер не поддерживает шифрование"; return; }
-  let data=null, netOk=true;
-  try{
-    const r=await fetch(DBBASE+key+".json");
-    if(r.ok) data=await r.json(); else netOk=false;
-  }catch(e){ netOk=false; }
-  if(data){ finishAuth(key); return; }
-  if(!netOk){ lockErr.textContent="Нет связи с базой — проверь интернет"; return; }
-  if(confirm("С таким паролем данных ещё нет.\n\nЕсли ты входишь впервые — нажми ОК, трекер будет создан с этим паролем.\nЕсли пароль уже был — нажми Отмена и проверь опечатки.")) finishAuth(key);
-  else lockErr.textContent="Проверь пароль и попробуй ещё раз";
+  if(key===EXPECT){
+    setLock({n:0,until:0,strikes:0});
+    finishAuth(key);
+    return;
+  }
+  const l=getLock(); l.n++;
+  if(l.n>=5){
+    l.strikes++; l.n=0;
+    l.until=Date.now()+5*60000*Math.pow(2,l.strikes-1);
+    setLock(l); passEl.value="";
+    showLockTimer();
+  }else{
+    setLock(l);
+    lockErr.textContent="Неверный пароль. Осталось попыток: "+(5-l.n);
+  }
 };
 passEl.addEventListener("keydown",e=>{ if(e.key==="Enter") $("lockBtn").click(); });
 let savedAuth=null;
 try{ savedAuth=localStorage.getItem(AUTHKEY); }catch(e){}
-if(savedAuth){ DB=DBBASE+savedAuth+".json"; startApp(); }
-else{ lockEl.style.display="flex"; }
+if(savedAuth===EXPECT){ DB=DBBASE+savedAuth+".json"; startApp(); }
+else{
+  try{ localStorage.removeItem(AUTHKEY); }catch(e){}
+  lockEl.style.display="flex";
+  if(lockLeft()>0) showLockTimer();
+}
 document.addEventListener("visibilitychange",()=>{
   if(document.visibilityState!=="visible"||!DB) return;
   fetch(DB).then(r=>r.ok?r.json():null).then(d=>{
