@@ -85,6 +85,15 @@ h2{font-family:'Cormorant Garamond',Georgia,serif; font-weight:600; font-size:21
 </style>
 </head>
 <body>
+<div id="lock" style="display:none; position:fixed; inset:0; background:var(--paper); z-index:50; align-items:center; justify-content:center; padding:20px;">
+  <div style="width:100%; max-width:340px; background:var(--card); border:1px solid var(--line); border-radius:16px; padding:24px;">
+    <h1 style="font-size:26px; margin-bottom:4px;">Моя диета</h1>
+    <p class="hint" style="margin:0 0 14px;">Введи пароль, чтобы открыть трекер</p>
+    <input id="passInp" type="password" placeholder="Пароль" autocomplete="current-password" style="width:100%; padding:11px 12px; border:1px solid var(--line); border-radius:9px; background:var(--paper); color:var(--ink); font-size:15px; font-family:inherit;">
+    <button class="btn" id="lockBtn" style="width:100%; margin-top:10px; background:var(--ink); color:var(--paper); border-color:var(--ink);">Войти</button>
+    <p class="hint" id="lockErr" style="margin-top:10px; min-height:16px;"></p>
+  </div>
+</div>
 <div class="wrap">
 <header>
   <h1>Моя диета</h1>
@@ -166,7 +175,13 @@ const MENUS={
 };
 const DAYS=Object.keys(MENUS);
 const KEY="dieta-tracker-v1";
-const DB="https://tracker-84ba0-default-rtdb.firebaseio.com/dieta/kR9vT2mLq8xW4pZhN6cJ.json";
+const AUTHKEY="dieta-auth-v1";
+const DBBASE="https://tracker-84ba0-default-rtdb.firebaseio.com/dieta/";
+let DB=null;
+async function hashPass(p){
+  const buf=await crypto.subtle.digest("SHA-256",new TextEncoder().encode("dieta-salt-2026:"+p));
+  return Array.from(new Uint8Array(buf)).map(b=>b.toString(16).padStart(2,"0")).join("").slice(0,40);
+}
 let store={meals:{},stock:{}};
 let mode="none";
 let saveTimer=null;
@@ -339,15 +354,52 @@ $("impBtn").onclick=()=>{
     alert("Данные перенесены ✓");
   }catch(e){ alert("Код не распознан — проверь, что скопировал его целиком."); }
 };
-loadState().then(()=>{
-  PRODUCTS.forEach(p=>{ if(!store.stock[p.id]) store.stock[p.id]={have:true,left:p.need}; });
-  renderDays(); renderMeals(); renderProds();
-  const h=document.createElement("p"); h.className="hint"; h.id="modeHint";
-  document.querySelector("header").appendChild(h);
-  setMode(mode);
-});
+function startApp(){
+  loadState().then(()=>{
+    PRODUCTS.forEach(p=>{ if(!store.stock[p.id]) store.stock[p.id]={have:true,left:p.need}; });
+    renderDays(); renderMeals(); renderProds();
+    const h=document.createElement("p"); h.className="hint"; h.id="modeHint";
+    document.querySelector("header").appendChild(h);
+    const out=document.createElement("a");
+    out.textContent="Выйти / сменить пароль"; out.href="#"; out.className="hint";
+    out.style.cssText="display:inline-block; margin-top:2px; color:var(--sea);";
+    out.onclick=e=>{ e.preventDefault(); try{localStorage.removeItem(AUTHKEY); localStorage.removeItem(KEY);}catch(err){} location.reload(); };
+    document.querySelector("header").appendChild(out);
+    setMode(mode);
+    if(mode==="cloud") save();
+  });
+}
+const lockEl=$("lock"), passEl=$("passInp"), lockErr=$("lockErr");
+function finishAuth(key){
+  try{localStorage.setItem(AUTHKEY,key);}catch(e){}
+  DB=DBBASE+key+".json";
+  lockEl.style.display="none";
+  startApp();
+}
+$("lockBtn").onclick=async()=>{
+  const p=passEl.value.trim();
+  if(!p){ lockErr.textContent="Введи пароль"; return; }
+  lockErr.textContent="Проверяю…";
+  let key;
+  try{ key=await hashPass(p); }
+  catch(e){ lockErr.textContent="Этот браузер не поддерживает шифрование"; return; }
+  let data=null, netOk=true;
+  try{
+    const r=await fetch(DBBASE+key+".json");
+    if(r.ok) data=await r.json(); else netOk=false;
+  }catch(e){ netOk=false; }
+  if(data){ finishAuth(key); return; }
+  if(!netOk){ lockErr.textContent="Нет связи с базой — проверь интернет"; return; }
+  if(confirm("С таким паролем данных ещё нет.\n\nЕсли ты входишь впервые — нажми ОК, трекер будет создан с этим паролем.\nЕсли пароль уже был — нажми Отмена и проверь опечатки.")) finishAuth(key);
+  else lockErr.textContent="Проверь пароль и попробуй ещё раз";
+};
+passEl.addEventListener("keydown",e=>{ if(e.key==="Enter") $("lockBtn").click(); });
+let savedAuth=null;
+try{ savedAuth=localStorage.getItem(AUTHKEY); }catch(e){}
+if(savedAuth){ DB=DBBASE+savedAuth+".json"; startApp(); }
+else{ lockEl.style.display="flex"; }
 document.addEventListener("visibilitychange",()=>{
-  if(document.visibilityState!=="visible") return;
+  if(document.visibilityState!=="visible"||!DB) return;
   fetch(DB).then(r=>r.ok?r.json():null).then(d=>{
     if(!d) return;
     store=Object.assign({meals:{},stock:{}},d);
