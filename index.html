@@ -1,0 +1,361 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Моя диета — трекер</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:wght@500;600&family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+:root{
+  --paper:#FAF9F4; --card:#FFFFFF; --ink:#22301F; --ink2:#5C6657; --ink3:#98A08F;
+  --line:#E4E2D6; --olive:#5A7D2A; --olive-bg:#EEF3E2; --sea:#2B6777; --sea-bg:#E3EEF1;
+  --sun:#B97F13; --sun-bg:#FBF1DA; --tomato:#C4452C; --tomato-bg:#FAE7E2;
+  --r:12px;
+}
+@media (prefers-color-scheme: dark){
+  :root{
+    --paper:#171A14; --card:#20241C; --ink:#EAECE4; --ink2:#AEB4A4; --ink3:#767D6C;
+    --line:#33382D; --olive:#9DC45E; --olive-bg:#2A331C; --sea:#7BBCCB; --sea-bg:#1D2F33;
+    --sun:#E4B34F; --sun-bg:#38300F; --tomato:#E9846D; --tomato-bg:#3D2019;
+  }
+}
+*{box-sizing:border-box; margin:0; padding:0}
+body{background:var(--paper); color:var(--ink); font-family:'Inter',system-ui,sans-serif; font-size:15px; line-height:1.5;}
+.wrap{max-width:720px; margin:0 auto; padding:16px 14px 80px;}
+header{padding:18px 2px 14px;}
+h1{font-family:'Cormorant Garamond',Georgia,serif; font-weight:600; font-size:30px; line-height:1.1;}
+.sub{color:var(--ink2); font-size:13px; margin-top:4px;}
+.tabs{display:flex; gap:6px; position:sticky; top:0; background:var(--paper); padding:10px 0; z-index:5;}
+.tab{flex:1; border:1px solid var(--line); background:var(--card); color:var(--ink2); border-radius:999px; padding:9px 4px; font-size:14px; font-weight:500; cursor:pointer; text-align:center; font-family:inherit;}
+.tab.on{background:var(--ink); color:var(--paper); border-color:var(--ink);}
+section{display:none; padding-top:12px;}
+section.on{display:block;}
+.stat-row{display:grid; grid-template-columns:1fr 1fr; gap:10px; margin-bottom:14px;}
+.stat{background:var(--card); border:1px solid var(--line); border-radius:var(--r); padding:12px 14px;}
+.stat .l{font-size:12px; color:var(--ink2);}
+.stat .v{font-size:21px; font-weight:600; margin-top:2px;}
+.days{display:flex; gap:5px; overflow-x:auto; padding-bottom:8px;}
+.day{border:1px solid var(--line); background:var(--card); color:var(--ink2); border-radius:9px; padding:7px 0; min-width:44px; flex:1; text-align:center; font-size:13.5px; font-weight:500; cursor:pointer; font-family:inherit; position:relative;}
+.day.on{background:var(--olive); border-color:var(--olive); color:#fff;}
+.day .dot{display:block; width:5px; height:5px; border-radius:50%; background:var(--olive); margin:3px auto 0;}
+.day.on .dot{background:#fff;}
+.day .dot.off{visibility:hidden;}
+.meals{margin-top:10px; display:flex; flex-direction:column; gap:8px;}
+.meal{background:var(--card); border:1px solid var(--line); border-radius:var(--r); padding:12px; display:flex; gap:11px; align-items:flex-start; cursor:pointer;}
+.meal .cb{width:22px; height:22px; min-width:22px; border:1.5px solid var(--ink3); border-radius:7px; margin-top:1px; display:flex; align-items:center; justify-content:center; color:#fff; font-size:14px;}
+.meal.done{opacity:.55;}
+.meal.done .cb{background:var(--olive); border-color:var(--olive);}
+.meal.done .txt{text-decoration:line-through;}
+.meal .mt{font-size:12px; color:var(--sea); font-weight:600; text-transform:uppercase; letter-spacing:.04em;}
+.meal .txt{margin-top:1px;}
+.btn{border:1px solid var(--line); background:var(--card); color:var(--ink); border-radius:9px; padding:9px 14px; font-size:13.5px; font-weight:500; cursor:pointer; font-family:inherit;}
+.btn.warn{color:var(--tomato); border-color:var(--tomato);}
+.prod{background:var(--card); border:1px solid var(--line); border-radius:var(--r); padding:12px 13px; margin-bottom:8px;}
+.prod.out{background:transparent; border-style:dashed;}
+.prod.out .pname,.prod.out .pmeta{opacity:.45;}
+.prow{display:flex; align-items:center; gap:10px;}
+.pname{font-weight:500; flex:1;}
+.pname .star{color:var(--sun);}
+.pnote{font-size:12px; color:var(--sun); background:var(--sun-bg); border-radius:7px; padding:6px 9px; margin-top:8px;}
+.pmeta{font-size:12.5px; color:var(--ink2);}
+.have{border:1px solid var(--line); background:transparent; border-radius:999px; padding:5px 11px; font-size:12.5px; font-weight:500; cursor:pointer; color:var(--ink2); font-family:inherit; white-space:nowrap;}
+.have.yes{background:var(--olive-bg); color:var(--olive); border-color:transparent;}
+.have.no{background:var(--tomato-bg); color:var(--tomato); border-color:transparent;}
+.gauge{margin-top:10px;}
+.gauge input[type=range]{width:100%; appearance:none; -webkit-appearance:none; height:26px; background:transparent; cursor:pointer;}
+.gauge input[type=range]::-webkit-slider-runnable-track{height:10px; border-radius:6px; background:var(--track,var(--line));}
+.gauge input[type=range]::-webkit-slider-thumb{-webkit-appearance:none; width:22px; height:22px; border-radius:50%; background:var(--card); border:2px solid var(--ink2); margin-top:-6px;}
+.gauge input[type=range]::-moz-range-track{height:10px; border-radius:6px; background:var(--track,var(--line));}
+.gauge input[type=range]::-moz-range-thumb{width:18px; height:18px; border-radius:50%; background:var(--card); border:2px solid var(--ink2);}
+.glabels{display:flex; justify-content:space-between; font-size:12.5px; color:var(--ink2); margin-top:2px;}
+.glabels b{color:var(--ink); font-weight:600;}
+.low{color:var(--tomato); font-weight:600;}
+.shop-item{display:flex; align-items:center; gap:10px; padding:11px 4px; border-bottom:1px solid var(--line);}
+.shop-item .why{font-size:12px; border-radius:6px; padding:2px 8px; white-space:nowrap;}
+.why.no{background:var(--tomato-bg); color:var(--tomato);}
+.why.low{background:var(--sun-bg); color:var(--sun);}
+.shop-name{flex:1; font-weight:500;}
+.shop-price{font-size:13.5px; color:var(--ink2); font-variant-numeric:tabular-nums;}
+.empty{color:var(--ink2); text-align:center; padding:30px 10px; font-size:14px;}
+.total{display:flex; justify-content:space-between; padding:14px 4px; font-weight:600; font-size:16px;}
+.hint{font-size:12.5px; color:var(--ink3); margin:10px 2px 0;}
+h2{font-family:'Cormorant Garamond',Georgia,serif; font-weight:600; font-size:21px; margin:6px 0 10px;}
+.toolbar{display:flex; justify-content:space-between; align-items:center; margin-bottom:10px; gap:8px;}
+</style>
+</head>
+<body>
+<div class="wrap">
+<header>
+  <h1>Моя диета</h1>
+  <div class="sub">Средиземноморская · ~2 300 ккал/день · бюджет ≈ 77 000 ARS/нед</div>
+</header>
+
+<div class="tabs">
+  <button class="tab on" data-t="menu">Меню</button>
+  <button class="tab" data-t="stock">Продукты</button>
+  <button class="tab" data-t="shop">Купить</button>
+</div>
+
+<div class="toolbar" style="margin:2px 0 4px;">
+  <span class="hint" id="syncHint">Перенос между устройствами:</span>
+  <span style="display:flex; gap:6px;">
+    <button class="btn" id="expBtn">Экспорт</button>
+    <button class="btn" id="impBtn">Импорт</button>
+  </span>
+</div>
+
+<section id="menu" class="on">
+  <div class="stat-row">
+    <div class="stat"><div class="l" id="stTodayL">Выполнено сегодня</div><div class="v" id="stToday">0 из 3</div></div>
+    <div class="stat"><div class="l">За неделю</div><div class="v" id="stWeek">0 из 21</div></div>
+  </div>
+  <div class="days" id="days"></div>
+  <div class="meals" id="meals"></div>
+  <div class="toolbar" style="margin-top:14px;">
+    <span class="hint">Галочки сохраняются на этом устройстве</span>
+    <button class="btn warn" id="resetWeek">Новая неделя</button>
+  </div>
+</section>
+
+<section id="stock">
+  <h2>Что есть дома</h2>
+  <div id="prods"></div>
+  <p class="hint">Нажми «есть/нет» и двигай ползунок остатка. Если продукта нет или осталось меньше четверти — он сам попадёт во вкладку «Купить».</p>
+</section>
+
+<section id="shop">
+  <h2>Список покупок</h2>
+  <div id="shopList"></div>
+  <div class="total" id="shopTotal"></div>
+  <p class="hint">Список собирается автоматически из вкладки «Продукты». Купил — отметь там «есть» и поставь остаток на максимум.</p>
+</section>
+</div>
+
+<script>
+const PRODUCTS=[
+ {id:"avena",n:"Овсянка",unit:"г",need:1000,step:50,price:7300},
+ {id:"huevos",n:"Яйца",unit:"шт",need:15,step:1,price:4250},
+ {id:"merluza",n:"Мерлуза",unit:"г",need:1000,step:50,price:20000,star:"Раз в 2 недели бери вместо неё caballa или сардины — омега-3"},
+ {id:"lentejas",n:"Чечевица",unit:"г",need:750,step:50,price:3150},
+ {id:"ricotta",n:"Рикотта",unit:"г",need:500,step:50,price:2000},
+ {id:"yogur",n:"Йогурт натуральный",unit:"шт",need:2,step:1,price:3800},
+ {id:"banana",n:"Бананы",unit:"г",need:1000,step:100,price:3000},
+ {id:"mandarina",n:"Мандарины",unit:"г",need:1000,step:100,price:1500},
+ {id:"naranja",n:"Апельсины",unit:"г",need:1000,step:100,price:1500},
+ {id:"limon",n:"Лимоны",unit:"г",need:250,step:50,price:250},
+ {id:"pan",n:"Хлеб из пекарни",unit:"шт",need:1,step:0.25,price:5000,star:"Спроси в пекарне: ¿es integral o blanco? Лучше integral"},
+ {id:"tomate",n:"Помидоры",unit:"г",need:1000,step:100,price:3500},
+ {id:"pepino",n:"Огурцы",unit:"г",need:500,step:50,price:1350},
+ {id:"repollo",n:"Капуста",unit:"г",need:500,step:50,price:1000},
+ {id:"palta",n:"Авокадо",unit:"шт",need:3,step:1,price:2400},
+ {id:"leche",n:"Молоко",unit:"мл",need:2000,step:50,price:5200},
+ {id:"nueces",n:"Грецкие орехи",unit:"г",need:150,step:10,price:1500},
+ {id:"lino",n:"Лён",unit:"г",need:40,step:5,price:400,star:"Молоть или замачивать на ночь, хранить в холодильнике"},
+ {id:"aceite",n:"Оливковое масло",unit:"мл",need:120,step:10,price:3600},
+ {id:"te",n:"Чай Ahmad",unit:"пак",need:15,step:1,price:6000}
+];
+const MENUS={
+ "Пн":[["Завтрак","Овсянка на молоке + банан + ложка льна"],["Обед","Чечевица с помидорами, салат с маслом, 2 яйца"],["Ужин","Рикотта с мандаринами, хлеб, чай, горсть орехов"]],
+ "Вт":[["Завтрак","2 варёных яйца, хлеб, авокадо"],["Обед","Мерлуза в духовке + салат капуста-огурец-лимон"],["Ужин","Йогурт с фруктами, горсть орехов"]],
+ "Ср":[["Завтрак","Овсянка на молоке + мандарины + лён"],["Обед","Чечевица + салат с авокадо, 2 яйца"],["Ужин","Рикотта с бананом, хлеб, чай"]],
+ "Чт":[["Завтрак","2 яйца, хлеб с помидором и маслом"],["Обед","Мерлуза в духовке + салат, горсть орехов"],["Ужин","Йогурт + апельсин"]],
+ "Пт":[["Завтрак","Овсянка + банан + лён"],["Обед","Чечевица с салатом, 2 яйца"],["Ужин","Рикотта с фруктами, чай, орехи"]],
+ "Сб":[["Завтрак","2 яйца, авокадо, хлеб"],["Обед","Мерлуза (или caballa) + салат капуста-помидор"],["Ужин","Овсянка на молоке или йогурт"]],
+ "Вс":[["Завтрак","Овсянка + мандарины + лён"],["Обед","Чечевица + большой салат, 2 яйца"],["Ужин","Рикотта, хлеб, фрукты, чай, орехи"]]
+};
+const DAYS=Object.keys(MENUS);
+const KEY="dieta-tracker-v1";
+const DB="https://tracker-84ba0-default-rtdb.firebaseio.com/dieta/kR9vT2mLq8xW4pZhN6cJ.json";
+let store={meals:{},stock:{}};
+let mode="none";
+let saveTimer=null;
+function cacheLocal(data){ try{localStorage.setItem(KEY,data);}catch(e){} }
+function setMode(m){
+  mode=m;
+  const h=document.getElementById("modeHint");
+  if(h) h.textContent = m==="cloud" ? "☁ Синхронизация включена — данные общие для всех устройств"
+    : m==="local" ? "💾 Нет сети — сохраняю локально, синхронизирую при подключении"
+    : "⚠ Сохранение недоступно в этом окне";
+}
+function save(){
+  const data=JSON.stringify(store);
+  cacheLocal(data);
+  clearTimeout(saveTimer);
+  saveTimer=setTimeout(()=>{
+    fetch(DB,{method:"PUT",body:data})
+      .then(r=>{ setMode(r.ok?"cloud":"local"); })
+      .catch(()=>{ setMode("local"); });
+  },400);
+}
+async function loadState(){
+  let localData=null;
+  try{ localData=localStorage.getItem(KEY); }catch(e){}
+  try{
+    const ctrl=new AbortController(); const t=setTimeout(()=>ctrl.abort(),6000);
+    const res=await fetch(DB,{signal:ctrl.signal}); clearTimeout(t);
+    if(res.ok){
+      const data=await res.json();
+      if(data) store=Object.assign(store,data);
+      else if(localData) store=Object.assign(store,JSON.parse(localData));
+      mode="cloud"; cacheLocal(JSON.stringify(store));
+      return;
+    }
+  }catch(e){}
+  if(localData){ try{ store=Object.assign(store,JSON.parse(localData)); }catch(e){} }
+  mode="local";
+}
+
+let activeDay=DAYS[(new Date().getDay()+6)%7];
+const $=id=>document.getElementById(id);
+const fmt=n=>Math.round(n).toLocaleString("ru-RU");
+
+document.querySelectorAll(".tab").forEach(t=>{
+  t.onclick=()=>{
+    document.querySelectorAll(".tab").forEach(x=>x.classList.remove("on"));
+    document.querySelectorAll("section").forEach(x=>x.classList.remove("on"));
+    t.classList.add("on"); $(t.dataset.t).classList.add("on");
+    if(t.dataset.t==="shop") renderShop();
+  };
+});
+
+function dayDone(d){ const m=store.meals[d]||{}; return [0,1,2].filter(i=>m[i]).length; }
+function renderDays(){
+  const w=$("days"); w.innerHTML="";
+  DAYS.forEach(d=>{
+    const b=document.createElement("button");
+    b.className="day"+(d===activeDay?" on":"");
+    const done=dayDone(d);
+    b.innerHTML=d+'<span class="dot'+(done===3?"":" off")+'"></span>';
+    b.onclick=()=>{activeDay=d; renderDays(); renderMeals();};
+    w.appendChild(b);
+  });
+}
+function renderMeals(){
+  const w=$("meals"); w.innerHTML="";
+  MENUS[activeDay].forEach((m,i)=>{
+    const done=(store.meals[activeDay]||{})[i];
+    const div=document.createElement("div");
+    div.className="meal"+(done?" done":"");
+    div.innerHTML='<div class="cb">'+(done?"✓":"")+'</div><div><div class="mt">'+m[0]+'</div><div class="txt">'+m[1]+'</div></div>';
+    div.onclick=()=>{
+      store.meals[activeDay]=store.meals[activeDay]||{};
+      store.meals[activeDay][i]=!store.meals[activeDay][i];
+      save(); renderMeals(); renderDays(); renderStats();
+    };
+    w.appendChild(div);
+  });
+  renderStats();
+}
+function renderStats(){
+  const today=DAYS[(new Date().getDay()+6)%7];
+  $("stTodayL").textContent=activeDay===today?"Выполнено сегодня":"Выполнено · "+activeDay;
+  $("stToday").textContent=dayDone(activeDay)+" из 3";
+  let tot=0; DAYS.forEach(d=>tot+=dayDone(d));
+  $("stWeek").textContent=tot+" из 21";
+}
+$("resetWeek").onclick=()=>{
+  if(confirm("Снять все галочки недели?")){ store.meals={}; save(); renderMeals(); renderDays(); }
+};
+
+function trackColor(frac){
+  const c=frac<=0.2?"var(--tomato)":frac<=0.5?"var(--sun)":"var(--olive)";
+  const pct=Math.round(frac*100);
+  return "linear-gradient(to right,"+c+" "+pct+"%,var(--line) "+pct+"%)";
+}
+function renderProds(){
+  const w=$("prods"); w.innerHTML="";
+  PRODUCTS.forEach(p=>{
+    const s=store.stock[p.id];
+    const frac=s.left/p.need;
+    const div=document.createElement("div");
+    div.className="prod"+(s.have?"":" out");
+    let html='<div class="prow"><div class="pname">'+p.n+(p.star?' <span class="star">★</span>':"")+'</div>'+
+      '<button class="have '+(s.have?"yes":"no")+'">'+(s.have?"Есть":"Нет — купить")+'</button></div>';
+    if(s.have){
+      html+='<div class="gauge"><input type="range" min="0" max="'+p.need+'" step="'+p.step+'" value="'+s.left+'" style="--track:'+trackColor(frac)+'">'+
+        '<div class="glabels"><span>Осталось: <b class="'+(frac<=0.2?"low":"")+'">'+(+s.left.toFixed(2))+' '+p.unit+'</b></span><span>Нужно на неделю: '+p.need+' '+p.unit+'</span></div></div>';
+    }else{
+      html+='<div class="pmeta" style="margin-top:6px;">В списке покупок · ~'+fmt(p.price)+' ARS</div>';
+    }
+    if(p.star) html+='<div class="pnote">★ '+p.star+'</div>';
+    div.innerHTML=html;
+    div.querySelector(".have").onclick=()=>{
+      s.have=!s.have; if(s.have && s.left===0) s.left=p.need;
+      save(); renderProds();
+    };
+    const r=div.querySelector("input[type=range]");
+    if(r) r.oninput=()=>{
+      s.left=parseFloat(r.value); save();
+      const f=s.left/p.need;
+      r.style.setProperty("--track",trackColor(f));
+      const b=div.querySelector(".glabels b");
+      b.textContent=(+s.left.toFixed(2))+" "+p.unit;
+      b.className=f<=0.2?"low":"";
+    };
+    w.appendChild(div);
+  });
+}
+
+function renderShop(){
+  const w=$("shopList"); w.innerHTML="";
+  let total=0, count=0;
+  PRODUCTS.forEach(p=>{
+    const s=store.stock[p.id];
+    const frac=s.left/p.need;
+    const need=!s.have||frac<=0.2;
+    if(!need) return;
+    count++; total+=p.price;
+    const div=document.createElement("div");
+    div.className="shop-item";
+    div.innerHTML='<span class="why '+(!s.have?"no":"low")+'">'+(!s.have?"нет":"заканчивается")+'</span>'+
+      '<span class="shop-name">'+p.n+'</span><span class="shop-price">'+p.need+' '+p.unit+' · '+fmt(p.price)+' ARS</span>';
+    w.appendChild(div);
+  });
+  if(!count){ w.innerHTML='<div class="empty">Всё в наличии — покупать пока нечего 🎉</div>'; $("shopTotal").innerHTML=""; }
+  else $("shopTotal").innerHTML='<span>Итого</span><span>~'+fmt(total)+' ARS</span>';
+}
+
+function rerenderAll(){ renderDays(); renderMeals(); renderProds(); if(document.querySelector('.tab[data-t="shop"]').classList.contains("on")) renderShop(); }
+$("expBtn").onclick=async()=>{
+  const code="DT1."+btoa(unescape(encodeURIComponent(JSON.stringify(store))));
+  let copied=false;
+  if(navigator.clipboard&&navigator.clipboard.writeText){
+    try{ await navigator.clipboard.writeText(code); copied=true; }catch(e){}
+  }
+  if(copied) alert("Код скопирован ✓\n\nОткрой трекер на другом устройстве, нажми «Импорт» и вставь его.");
+  else prompt("Скопируй этот код и вставь через «Импорт» на другом устройстве:",code);
+};
+$("impBtn").onclick=()=>{
+  const code=prompt("Вставь код с другого устройства:");
+  if(!code) return;
+  try{
+    const raw=code.trim().replace(/^DT1\./,"");
+    const data=JSON.parse(decodeURIComponent(escape(atob(raw))));
+    if(!data||typeof data!=="object"||!("stock" in data)) throw 0;
+    store=Object.assign({meals:{},stock:{}},data);
+    PRODUCTS.forEach(p=>{ if(!store.stock[p.id]) store.stock[p.id]={have:true,left:p.need}; });
+    save(); rerenderAll();
+    alert("Данные перенесены ✓");
+  }catch(e){ alert("Код не распознан — проверь, что скопировал его целиком."); }
+};
+loadState().then(()=>{
+  PRODUCTS.forEach(p=>{ if(!store.stock[p.id]) store.stock[p.id]={have:true,left:p.need}; });
+  renderDays(); renderMeals(); renderProds();
+  const h=document.createElement("p"); h.className="hint"; h.id="modeHint";
+  document.querySelector("header").appendChild(h);
+  setMode(mode);
+});
+document.addEventListener("visibilitychange",()=>{
+  if(document.visibilityState!=="visible") return;
+  fetch(DB).then(r=>r.ok?r.json():null).then(d=>{
+    if(!d) return;
+    store=Object.assign({meals:{},stock:{}},d);
+    PRODUCTS.forEach(p=>{ if(!store.stock[p.id]) store.stock[p.id]={have:true,left:p.need}; });
+    cacheLocal(JSON.stringify(store));
+    rerenderAll(); setMode("cloud");
+  }).catch(()=>{});
+});
+</script>
+</body>
+</html>
