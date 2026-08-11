@@ -130,6 +130,19 @@ h2{font-family:'Cormorant Garamond',Georgia,serif; font-weight:600; font-size:21
 <section id="stock">
   <h2>Что есть дома</h2>
   <div id="prods"></div>
+  <div style="background:var(--card); border:1px dashed var(--line); border-radius:var(--r); padding:13px; margin-top:4px;">
+    <div style="font-weight:500; margin-bottom:9px;">Добавить продукт</div>
+    <input id="npName" placeholder="Название" style="width:100%; padding:9px 11px; border:1px solid var(--line); border-radius:9px; background:var(--paper); color:var(--ink); font-size:14.5px; font-family:inherit; margin-bottom:7px;">
+    <div style="display:flex; gap:7px; margin-bottom:7px;">
+      <input id="npNeed" type="number" inputmode="decimal" placeholder="Сколько" style="flex:1; min-width:0; padding:9px 11px; border:1px solid var(--line); border-radius:9px; background:var(--paper); color:var(--ink); font-size:14.5px; font-family:inherit;">
+      <select id="npUnit" style="flex:1; min-width:0; padding:9px 8px; border:1px solid var(--line); border-radius:9px; background:var(--paper); color:var(--ink); font-size:14.5px; font-family:inherit;">
+        <option value="г">г</option><option value="мл">мл</option><option value="шт">шт</option><option value="пак">пак</option>
+      </select>
+      <input id="npPrice" type="number" inputmode="numeric" placeholder="Цена" style="flex:1; min-width:0; padding:9px 11px; border:1px solid var(--line); border-radius:9px; background:var(--paper); color:var(--ink); font-size:14.5px; font-family:inherit;">
+    </div>
+    <button class="btn" id="npAdd" style="width:100%; background:var(--olive); color:#fff; border-color:var(--olive);">Добавить</button>
+    <p class="hint" id="npErr" style="margin-top:7px; min-height:14px;"></p>
+  </div>
   <p class="hint">Нажми «есть/нет» и двигай ползунок остатка. Если продукта нет или осталось меньше четверти — он сам попадёт во вкладку «Купить».</p>
 </section>
 
@@ -142,7 +155,7 @@ h2{font-family:'Cormorant Garamond',Georgia,serif; font-weight:600; font-size:21
 </div>
 
 <script>
-const PRODUCTS=[
+const DEFAULTS=[
  {id:"avena",n:"Овсянка",unit:"г",need:1000,step:50,price:7300},
  {id:"huevos",n:"Яйца",unit:"шт",need:15,step:1,price:4250},
  {id:"merluza",n:"Мерлуза",unit:"г",need:1000,step:50,price:20000},
@@ -164,6 +177,13 @@ const PRODUCTS=[
  {id:"aceite",n:"Оливковое масло",unit:"мл",need:120,step:10,price:3600},
  {id:"te",n:"Чай Ahmad",unit:"пак",need:15,step:1,price:6000}
 ];
+let PRODUCTS=DEFAULTS.slice();
+function rebuildProducts(){
+  const removed=store.removed||[];
+  const custom=store.custom||[];
+  PRODUCTS=DEFAULTS.filter(p=>removed.indexOf(p.id)<0).concat(custom);
+  PRODUCTS.forEach(p=>{ if(!store.stock[p.id]) store.stock[p.id]={have:true,left:p.need}; });
+}
 const MENUS={
  "Пн":[["Завтрак","Овсянка на молоке + банан + ложка льна"],["Обед","Чечевица с помидорами, салат с маслом, 2 яйца"],["Ужин","Тост с caballa, помидором и маслом, лимон, чай"]],
  "Вт":[["Завтрак","2 варёных яйца, хлеб, авокадо"],["Обед","Мерлуза в духовке + салат капуста-огурец-лимон"],["Ужин","Йогурт с фруктами, горсть орехов"]],
@@ -278,6 +298,7 @@ function trackColor(frac){
   const pct=Math.round(frac*100);
   return "linear-gradient(to right,"+c+" "+pct+"%,var(--line) "+pct+"%)";
 }
+function esc(t){ return String(t).replace(/[&<>"]/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c])); }
 function renderProds(){
   const w=$("prods"); w.innerHTML="";
   PRODUCTS.forEach(p=>{
@@ -285,19 +306,27 @@ function renderProds(){
     const frac=s.left/p.need;
     const div=document.createElement("div");
     div.className="prod"+(s.have?"":" out");
-    let html='<div class="prow"><div class="pname">'+p.n+(p.star?' <span class="star">★</span>':"")+'</div>'+
-      '<button class="have '+(s.have?"yes":"no")+'">'+(s.have?"Есть":"Нет — купить")+'</button></div>';
+    let html='<div class="prow"><div class="pname">'+esc(p.n)+(p.star?' <span class="star">★</span>':"")+'</div>'+
+      '<button class="have '+(s.have?"yes":"no")+'">'+(s.have?"Есть":"Нет — купить")+'</button>'+
+      '<button class="del" title="Удалить" style="border:none; background:transparent; color:var(--ink3); font-size:19px; line-height:1; cursor:pointer; padding:2px 4px;">×</button></div>';
     if(s.have){
       html+='<div class="gauge"><input type="range" min="0" max="'+p.need+'" step="'+p.step+'" value="'+s.left+'" style="--track:'+trackColor(frac)+'">'+
-        '<div class="glabels"><span>Осталось: <b class="'+(frac<=0.2?"low":"")+'">'+(+s.left.toFixed(2))+' '+p.unit+'</b></span><span>Нужно на неделю: '+p.need+' '+p.unit+'</span></div></div>';
+        '<div class="glabels"><span>Осталось: <b class="'+(frac<=0.2?"low":"")+'">'+(+s.left.toFixed(2))+' '+esc(p.unit)+'</b></span><span>Нужно на неделю: '+p.need+' '+esc(p.unit)+'</span></div></div>';
     }else{
       html+='<div class="pmeta" style="margin-top:6px;">В списке покупок · ~'+fmt(p.price)+' ARS</div>';
     }
-    if(p.star) html+='<div class="pnote">★ '+p.star+'</div>';
+    if(p.star) html+='<div class="pnote">★ '+esc(p.star)+'</div>';
     div.innerHTML=html;
     div.querySelector(".have").onclick=()=>{
       s.have=!s.have; if(s.have && s.left===0) s.left=p.need;
       save(); renderProds();
+    };
+    div.querySelector(".del").onclick=()=>{
+      if(!confirm("Удалить «"+p.n+"» из списка?")) return;
+      store.custom=(store.custom||[]).filter(x=>x.id!==p.id);
+      if(DEFAULTS.some(d=>d.id===p.id)){ store.removed=(store.removed||[]).concat([p.id]); }
+      delete store.stock[p.id];
+      rebuildProducts(); save(); renderProds(); renderShop();
     };
     const r=div.querySelector("input[type=range]");
     if(r) r.oninput=()=>{
@@ -331,6 +360,23 @@ function renderShop(){
   else $("shopTotal").innerHTML='<span>Итого</span><span>~'+fmt(total)+' ARS</span>';
 }
 
+$("npAdd").onclick=()=>{
+  const name=$("npName").value.trim();
+  const need=parseFloat($("npNeed").value);
+  const price=parseFloat($("npPrice").value);
+  const unit=$("npUnit").value;
+  const err=$("npErr");
+  if(!name){ err.textContent="Впиши название"; return; }
+  if(!(need>0)){ err.textContent="Впиши количество на неделю"; return; }
+  const id="u"+Date.now().toString(36);
+  const step=need>=200?50:need>=20?5:1;
+  store.custom=(store.custom||[]).concat([{id:id,n:name,unit:unit,need:need,step:step,price:price>0?price:0}]);
+  store.stock[id]={have:true,left:need};
+  rebuildProducts(); save(); renderProds();
+  $("npName").value=""; $("npNeed").value=""; $("npPrice").value="";
+  err.textContent="Добавлено ✓";
+  setTimeout(()=>{ err.textContent=""; },2000);
+};
 function rerenderAll(){ renderDays(); renderMeals(); renderProds(); if(document.querySelector('.tab[data-t="shop"]').classList.contains("on")) renderShop(); }
 $("expBtn").onclick=async()=>{
   const code="DT1."+btoa(unescape(encodeURIComponent(JSON.stringify(store))));
@@ -349,14 +395,14 @@ $("impBtn").onclick=()=>{
     const data=JSON.parse(decodeURIComponent(escape(atob(raw))));
     if(!data||typeof data!=="object"||!("stock" in data)) throw 0;
     store=Object.assign({meals:{},stock:{}},data);
-    PRODUCTS.forEach(p=>{ if(!store.stock[p.id]) store.stock[p.id]={have:true,left:p.need}; });
+    rebuildProducts();
     save(); rerenderAll();
     alert("Данные перенесены ✓");
   }catch(e){ alert("Код не распознан — проверь, что скопировал его целиком."); }
 };
 function startApp(){
   loadState().then(()=>{
-    PRODUCTS.forEach(p=>{ if(!store.stock[p.id]) store.stock[p.id]={have:true,left:p.need}; });
+    rebuildProducts();
     renderDays(); renderMeals(); renderProds();
     const h=document.createElement("p"); h.className="hint"; h.id="modeHint";
     document.querySelector("header").appendChild(h);
@@ -427,7 +473,7 @@ document.addEventListener("visibilitychange",()=>{
   fetch(DB).then(r=>r.ok?r.json():null).then(d=>{
     if(!d) return;
     store=Object.assign({meals:{},stock:{}},d);
-    PRODUCTS.forEach(p=>{ if(!store.stock[p.id]) store.stock[p.id]={have:true,left:p.need}; });
+    rebuildProducts();
     cacheLocal(JSON.stringify(store));
     rerenderAll(); setMode("cloud");
   }).catch(()=>{});
