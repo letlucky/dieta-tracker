@@ -150,6 +150,11 @@ h2{font-family:'Cormorant Garamond',Georgia,serif; font-weight:600; font-size:21
   <h2>Список покупок</h2>
   <div id="shopList"></div>
   <div class="total" id="shopTotal"></div>
+  <div id="wishWrap" style="display:none; margin-top:6px;">
+    <h2 style="margin-top:14px;">👀 Куплю, если увижу</h2>
+    <p class="hint" style="margin:0 0 6px;">Редкие продукты — бери, когда попадутся на глаза</p>
+    <div id="wishList"></div>
+  </div>
   <p class="hint">Список собирается автоматически из вкладки «Продукты». Купил — отметь там «есть» и поставь остаток на максимум.</p>
 </section>
 </div>
@@ -308,7 +313,8 @@ function renderProds(){
     div.className="prod"+(s.have?"":" out");
     let html='<div class="prow"><div class="pname">'+esc(p.n)+(p.star?' <span class="star">★</span>':"")+'</div>'+
       '<button class="have '+(s.have?"yes":"no")+'">'+(s.have?"Есть":"Нет — купить")+'</button>'+
-      '<button class="del" title="Удалить" style="border:none; background:transparent; color:var(--ink3); font-size:19px; line-height:1; cursor:pointer; padding:2px 4px;">×</button></div>';
+      '<button class="del" title="Удалить" style="border:none; background:transparent; color:var(--ink3); font-size:19px; line-height:1; cursor:pointer; padding:2px 4px;">×</button></div>'+
+      '<button class="wish'+(s.wish?" on":"")+'" style="margin-top:8px; border:1px solid '+(s.wish?"transparent":"var(--line)")+'; background:'+(s.wish?"var(--sun-bg)":"transparent")+'; color:'+(s.wish?"var(--sun)":"var(--ink2)")+'; border-radius:999px; padding:5px 11px; font-size:12.5px; font-weight:500; cursor:pointer; font-family:inherit;">'+(s.wish?"👀 Куплю, если увижу":"Отметить: куплю, если увижу")+'</button>';
     if(s.have){
       html+='<div class="gauge"><input type="range" min="0" max="'+p.need+'" step="'+p.step+'" value="'+s.left+'" style="--track:'+trackColor(frac)+'">'+
         '<div class="glabels"><span>Осталось: <b class="'+(frac<=0.2?"low":"")+'">'+(+s.left.toFixed(2))+' '+esc(p.unit)+'</b></span><span>Нужно на неделю: '+p.need+' '+esc(p.unit)+'</span></div></div>';
@@ -320,6 +326,9 @@ function renderProds(){
     div.querySelector(".have").onclick=()=>{
       s.have=!s.have; if(s.have && s.left===0) s.left=p.need;
       save(); renderProds();
+    };
+    div.querySelector(".wish").onclick=()=>{
+      s.wish=!s.wish; save(); renderProds();
     };
     div.querySelector(".del").onclick=()=>{
       if(!confirm("Удалить «"+p.n+"» из списка?")) return;
@@ -353,11 +362,22 @@ function renderShop(){
     const div=document.createElement("div");
     div.className="shop-item";
     div.innerHTML='<span class="why '+(!s.have?"no":"low")+'">'+(!s.have?"нет":"заканчивается")+'</span>'+
-      '<span class="shop-name">'+p.n+'</span><span class="shop-price">'+p.need+' '+p.unit+' · '+fmt(p.price)+' ARS</span>';
+      '<span class="shop-name">'+esc(p.n)+'</span><span class="shop-price">'+p.need+' '+esc(p.unit)+' · '+fmt(p.price)+' ARS</span>';
     w.appendChild(div);
   });
   if(!count){ w.innerHTML='<div class="empty">Всё в наличии — покупать пока нечего 🎉</div>'; $("shopTotal").innerHTML=""; }
   else $("shopTotal").innerHTML='<span>Итого</span><span>~'+fmt(total)+' ARS</span>';
+  const ww=$("wishList"); ww.innerHTML="";
+  const wish=PRODUCTS.filter(p=>store.stock[p.id].wish);
+  if(!wish.length){ $("wishWrap").style.display="none"; return; }
+  $("wishWrap").style.display="block";
+  wish.forEach(p=>{
+    const div=document.createElement("div");
+    div.className="shop-item";
+    div.innerHTML='<span class="why low" style="background:var(--sea-bg); color:var(--sea);">увижу</span>'+
+      '<span class="shop-name">'+esc(p.n)+'</span><span class="shop-price">'+(p.price?fmt(p.price)+" ARS":"")+'</span>';
+    ww.appendChild(div);
+  });
 }
 
 $("npAdd").onclick=()=>{
